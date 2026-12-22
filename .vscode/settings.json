@@ -1,0 +1,8 @@
+{
+  // PolicyGenerator schema settings for the YAML plug-in from Red Hat
+  //   Installation: Search for "redhat.vscode-yaml" in the VS Code Extensions marketplace
+  //   Website: https://open-vsx.org/extension/redhat/vscode-yaml
+  "yaml.schemas": {
+    "docs/policy-generator-schema.json": ["examples/*.yaml","docs/policygenerator-reference.yaml"]
+  }
+}

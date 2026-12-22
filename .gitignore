@@ -20,7 +20,8 @@ vendor/
 .go/
 
 # IDE
-.vscode
+.vscode/*
+!.vscode/settings.json
 .idea
 
 bin/

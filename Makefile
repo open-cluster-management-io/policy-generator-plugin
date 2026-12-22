@@ -96,6 +96,15 @@ build-release:
 generate:
 	@KUSTOMIZE_PLUGIN_HOME=$(KUSTOMIZE_PLUGIN_HOME) kustomize build --enable-alpha-plugins $(SOURCE_DIR)
 
+.PHONY: schema
+schema:
+	if go run -C hack generate-schema.go > docs/policy-generator-schema.json.tmp; then \
+		mv docs/policy-generator-schema.json.tmp docs/policy-generator-schema.json; \
+	else \
+		rm docs/policy-generator-schema.json.tmp; \
+		exit 1; \
+	fi
+
 .PHONY: layout
 layout:
 	mkdir -p $(API_PLUGIN_PATH)
@@ -127,4 +136,5 @@ test-coverage: TESTARGS = -json -cover -covermode=atomic -coverprofile=coverage.
 test-coverage: test
 
 .PHONY: gosec-scan
+gosec-scan: GOSEC_ARGS = -exclude-dir=hack
 gosec-scan:

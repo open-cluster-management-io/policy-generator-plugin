@@ -49,16 +49,24 @@ const (
 // Plugin is used to store the PolicyGenerator configuration and the methods to generate the
 // desired policies.
 type Plugin struct {
-	APIVersion string         `json:"apiVersion,omitempty" yaml:"apiVersion,omitempty"`
-	Kind       string         `json:"kind,omitempty"       yaml:"kind,omitempty"`
-	Metadata   types.Metadata `json:"metadata"             yaml:"metadata"`
+	APIVersion string         `json:"apiVersion" jsonschema_extras:"const=policy.open-cluster-management.io/v1" yaml:"apiVersion"` //nolint:lll
+	Kind       string         `json:"kind"       jsonschema_extras:"const=PolicyGenerator"                      yaml:"kind"`       //nolint:lll
+	Metadata   types.Metadata `json:"metadata"   yaml:"metadata"`
 
-	//nolint:lll
-	PlacementBindingDefaults types.PlacementBindingDefaults `json:"placementBindingDefaults" yaml:"placementBindingDefaults"`
-	PolicyDefaults           types.PolicyDefaults           `json:"policyDefaults"           yaml:"policyDefaults"`
-	PolicySetDefaults        types.PolicySetDefaults        `json:"policySetDefaults"        yaml:"policySetDefaults"`
-	Policies                 []types.PolicyConfig           `json:"policies"                 yaml:"policies"`
-	PolicySets               []types.PolicySetConfig        `json:"policySets"               yaml:"policySets"`
+	// PlacementBindingDefaults is required when multiple policies share one PlacementBinding,
+	// so the generator can create unique PlacementBinding names from the name given here.
+	PlacementBindingDefaults types.PlacementBindingDefaults `json:"placementBindingDefaults,omitzero" yaml:"placementBindingDefaults,omitempty"` //nolint:lll
+	// PolicyDefaults holds defaults for policy generation. Any default can be overridden by an
+	// entry in Policies except for Namespace.
+	PolicyDefaults types.PolicyDefaults `json:"policyDefaults" yaml:"policyDefaults"`
+	// PolicySetDefaults holds defaults for policy set generation. Any default can be overridden
+	// by an entry in PolicySets.
+	PolicySetDefaults types.PolicySetDefaults `json:"policySetDefaults,omitzero" yaml:"policySetDefaults,omitempty"`
+	// Policies is the required list of policies to create, along with overrides of PolicyDefaults.
+	Policies []types.PolicyConfig `json:"policies" jsonschema:"minItems=1" yaml:"policies"`
+	// PolicySets is the list of policy sets to create. Include a policy through Policies,
+	// PolicyDefaults, or the policy set's own policy list.
+	PolicySets []types.PolicySetConfig `json:"policySets,omitempty" yaml:"policySets,omitempty"`
 
 	// A set of all placement names that have been processed or generated
 	allPlcs map[string]bool
