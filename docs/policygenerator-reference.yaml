@@ -295,9 +295,6 @@ policies:
         # Optional. (See policyDefaults.extraDependencies for description)
         # Cannot be specified when policyDefaults.consolidateManifests is set to true.
         extraDependencies: []
-        # Optional. (See policyDefaults.hubTemplateOptions for description.)
-        hubTemplateOptions:
-          serviceAccountName: ""
         # Optional. (See policyDefaults.pruneObjectBehavior for description.)
         # Cannot be specified when policyDefaults.consolidateManifests is set to true.
         pruneObjectBehavior: ""
@@ -369,6 +366,9 @@ policies:
     # Optional. (See policyDefaults.extraDependencies for description.)
     # Cannot be specified when orderManifests is set to true.
     extraDependencies: []
+    # Optional. (See policyDefaults.hubTemplateOptions for description.)
+    hubTemplateOptions:
+      serviceAccountName: ""
     # Optional. (See policyDefaults.pruneObjectBehavior for description.)
     pruneObjectBehavior: ""
     # Optional. (See policyDefaults.ignorePending for description.)
