@@ -1,0 +1,794 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-cluster-management.io/policy-generator-plugin/internal/plugin",
+  "$ref": "#/$defs/Plugin",
+  "$defs": {
+    "CustomMessage": {
+      "properties": {
+        "compliant": {
+          "type": "string"
+        },
+        "noncompliant": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "CustomMessage sets the compliance messages emitted by a configuration policy. Each field is\na Go template selected from the current compliance. See the ConfigurationPolicy API\ndocumentation for the template data."
+    },
+    "EvaluationInterval": {
+      "properties": {
+        "compliant": {
+          "type": "string",
+          "description": "Compliant is the wait after the policy becomes compliant. It is a duration such as\n\"1h25m3s\", or \"never\" to stop evaluating once the policy is compliant. It defaults to\n\"watch\"."
+        },
+        "noncompliant": {
+          "type": "string",
+          "description": "NonCompliant is the wait after the policy becomes noncompliant. It accepts the same\nduration, \"never\", and \"watch\" values as Compliant. It defaults to \"watch\"."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "EvaluationInterval is how long a configuration policy waits before it is evaluated again."
+    },
+    "Filepath": {
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Path is the path of the OpenAPI schema used when applying patches."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Filepath points at a file used while generating policies."
+    },
+    "HubTemplateOptions": {
+      "properties": {
+        "serviceAccountName": {
+          "type": "string",
+          "description": "ServiceAccountName is the service account, in the policy namespace, used for every hub\ntemplate lookup. It must be allowed to list and watch any object those templates read.\nWhen empty, lookups stay limited to namespaced objects in the policy namespace and to the\nManagedCluster associated with the propagated policy."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "LabelSelector": {
+      "properties": {
+        "matchLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "matchExpressions": {
+          "items": {
+            "$ref": "#/$defs/LabelSelectorRequirement"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "LabelSelectorRequirement": {
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "key",
+        "operator"
+      ]
+    },
+    "Manifest": {
+      "properties": {
+        "remediationAction": {
+          "type": "string",
+          "description": "RemediationAction is the action for each configuration policy: \"inform\" or \"enforce\".\nIt defaults to \"inform\"."
+        },
+        "severity": {
+          "type": "string",
+          "description": "Severity is the severity of a policy violation. It defaults to \"low\"."
+        },
+        "complianceType": {
+          "type": "string",
+          "description": "ComplianceType controls how the policy controller compares a manifest with objects on the\ncluster: \"musthave\", \"mustonlyhave\", or \"mustnothave\". It defaults to \"musthave\"."
+        },
+        "metadataComplianceType": {
+          "type": "string",
+          "description": "MetadataComplianceType overrides ComplianceType when comparing a manifest's metadata:\n\"musthave\" or \"mustonlyhave\". It is unset by default, which does not override metadata."
+        },
+        "evaluationInterval": {
+          "$ref": "#/$defs/EvaluationInterval",
+          "description": "EvaluationInterval configures how long to wait before reevaluating a configuration policy.\nThe default is \"watch\", which uses Kubernetes API watches instead of polling. The policy\nmay still be evaluated when its spec changes or when its selected namespaces change."
+        },
+        "namespaceSelector": {
+          "$ref": "#/$defs/NamespaceSelector",
+          "description": "NamespaceSelector chooses which namespaces to check for the manifest. It is unnecessary\nwhen the manifest already names a namespace. It defaults to no selectors."
+        },
+        "pruneObjectBehavior": {
+          "type": "string",
+          "description": "PruneObjectBehavior controls whether objects the policy creates or monitors are deleted\nwith the policy. Pruning runs only when the remediation action is \"enforce\". Values include\n\"DeleteIfCreated\", \"DeleteAll\", and \"None\". Unset is equivalent to \"None\"."
+        },
+        "recordDiff": {
+          "type": "string",
+          "description": "RecordDiff controls whether the difference between the cluster object and objectDefinition\nis recorded, and where. \"InStatus\" records it on the policy status, \"Log\" logs it in the\nconfig-policy-controller pod, and \"None\" records nothing. Sensitive kinds such as ConfigMap,\nOAuthAccessToken, OAuthAuthorizeTokens, Route, and Secret, and templated object definitions\nthat reference sensitive data, default to \"None\". Other kinds default to \"InStatus\"."
+        },
+        "recreateOption": {
+          "type": "string",
+          "description": "RecreateOption controls whether an object is deleted and recreated when an update is\nrequired. \"IfRequired\" recreates it to change an immutable field. \"Always\" recreates it\nwhenever a mismatch is detected. It has no effect when remediation is \"inform\", and\n\"IfRequired\" has no effect on clusters without dry-run update support. It defaults to \"None\"."
+        },
+        "customMessage": {
+          "$ref": "#/$defs/CustomMessage",
+          "description": "CustomMessage configures the compliance messages emitted by the configuration policy."
+        },
+        "objectSelector": {
+          "$ref": "#/$defs/LabelSelector",
+          "description": "ObjectSelector selects objects named by the object definition. It is ignored when the\nobject definition already sets an object name."
+        },
+        "gatekeeperEnforcementAction": {
+          "type": "string",
+          "description": "GatekeeperEnforcementAction overrides spec.enforcementAction on a Gatekeeper constraint.\nOther manifests ignore it. When empty, spec.enforcementAction is left unchanged."
+        },
+        "patches": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array",
+          "description": "Patches are Kustomize patches applied to the manifest at Path. A directory that contains\na Kustomize manifest is a supported alternative. When Path has multiple manifests, each\npatch must set apiVersion, kind, metadata.name, and metadata.namespace (when the resource\nis namespaced) so Kustomize can choose the manifest."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path is a file or flat directory of manifests, relative to the kustomization.yaml file.\nIt must stay inside that file's directory; subdirectories are allowed. A subdirectory\nwith its own kustomization.yaml is rendered with Kustomize, and loose YAML files beside\nthat file are not read. Required.\n\nSupported manifests are:\n 1. Non-root policy manifests whose kind has a \"Policy\" suffix, such as CertificatePolicy.\n    Patches are applied and the object is added directly to policy-templates.\n 2. Manifests that contain only object-templates-raw or object-templates. That value is\n    copied into a generated ConfigurationPolicy without further changes.\n 3. Everything else is wrapped in a generated ConfigurationPolicy."
+        },
+        "extraDependencies": {
+          "items": {
+            "$ref": "#/$defs/PolicyDependency"
+          },
+          "type": "array",
+          "description": "ExtraDependencies lists objects that must reach a compliance state before this manifest's\npolicy template is applied. It cannot be set when manifests are consolidated."
+        },
+        "ignorePending": {
+          "type": "boolean",
+          "description": "IgnorePending treats this manifest's policy template as compliant while its dependencies\nare still pending. It cannot be set when manifests are consolidated."
+        },
+        "openapi": {
+          "$ref": "#/$defs/Filepath",
+          "description": "OpenAPI is the schema used to merge Patches. It is useful for non-Kubernetes custom\nresources whose lists must be merged by schema rather than by Kubernetes defaults."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name is the ConfigurationPolicy name when manifests are not consolidated. An index is\nappended when Path contains multiple manifests. When manifests are consolidated and several\npaths set Name, the first manifest name is used for all of them."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "path"
+      ]
+    },
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name uniquely identifies the configuration file. Required."
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "description": "Metadata identifies a PolicyGenerator configuration."
+    },
+    "NamespaceSelector": {
+      "properties": {
+        "matchLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "matchExpressions": {
+          "items": {
+            "$ref": "#/$defs/LabelSelectorRequirement"
+          },
+          "type": "array"
+        },
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "include": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "PlacementBindingDefaults": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name is an explicit PlacementBinding name. When empty, the generator builds the name."
+        },
+        "enforcementName": {
+          "type": "string",
+          "description": "EnforcementName is an explicit PlacementBinding name for selective enforcement bindings.\nWhen empty, the generator builds the name."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "PlacementBindingDefaults names the PlacementBindings created for consolidated policies."
+    },
+    "PlacementConfig": {
+      "properties": {
+        "labelSelector": {
+          "type": "object",
+          "description": "LabelSelector selects clusters for a generated Placement. Use key:value pairs or a full\nlabel selector. See PlacementPath to reuse a placement file instead. For example:\n\n\tlabelSelector:\n\t  matchExpressions:\n\t    - key: provider\n\t      operator: NotIn\n\t      values:\n\t       - \"cloud\""
+        },
+        "name": {
+          "type": "string",
+          "description": "Name consolidates generated placements that use the same cluster selector. For a selective\nenforcement placement, a name alone does not enable generation; also set LabelSelector."
+        },
+        "placementPath": {
+          "type": "string",
+          "description": "PlacementPath reuses a placement manifest. The path is relative to the kustomization.yaml\nfile. When set as a default, that placement is used for every policy. See LabelSelector to\ngenerate a new Placement instead."
+        },
+        "placementName": {
+          "type": "string",
+          "description": "PlacementName uses a Placement that already exists in the policy namespace. The\nadministrator must create that Placement. The generator skips creating one, and still\ncreates the PlacementBinding."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "PlacementConfig selects clusters for a policy or policy set, or reuses a Placement that\nalready exists."
+    },
+    "Plugin": {
+      "properties": {
+        "apiVersion": {
+          "type": "string",
+          "const": "policy.open-cluster-management.io/v1"
+        },
+        "kind": {
+          "type": "string",
+          "const": "PolicyGenerator"
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata"
+        },
+        "placementBindingDefaults": {
+          "$ref": "#/$defs/PlacementBindingDefaults",
+          "description": "PlacementBindingDefaults is required when multiple policies share one PlacementBinding,\nso the generator can create unique PlacementBinding names from the name given here."
+        },
+        "policyDefaults": {
+          "$ref": "#/$defs/PolicyDefaults",
+          "description": "PolicyDefaults holds defaults for policy generation. Any default can be overridden by an\nentry in Policies except for Namespace."
+        },
+        "policySetDefaults": {
+          "$ref": "#/$defs/PolicySetDefaults",
+          "description": "PolicySetDefaults holds defaults for policy set generation. Any default can be overridden\nby an entry in PolicySets."
+        },
+        "policies": {
+          "items": {
+            "$ref": "#/$defs/PolicyConfig"
+          },
+          "type": "array",
+          "minItems": 1,
+          "description": "Policies is the required list of policies to create, along with overrides of PolicyDefaults."
+        },
+        "policySets": {
+          "items": {
+            "$ref": "#/$defs/PolicySetConfig"
+          },
+          "type": "array",
+          "description": "PolicySets is the list of policy sets to create. Include a policy through Policies,\nPolicyDefaults, or the policy set's own policy list."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "kind",
+        "metadata",
+        "policyDefaults",
+        "policies"
+      ],
+      "description": "Plugin is used to store the PolicyGenerator configuration and the methods to generate the\ndesired policies."
+    },
+    "PolicyConfig": {
+      "properties": {
+        "categories": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Categories is an optional list written to the\npolicy.open-cluster-management.io/categories annotation. It defaults to\n[\"CM Configuration Management\"]."
+        },
+        "controls": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Controls is an optional list written to the\npolicy.open-cluster-management.io/controls annotation. It defaults to\n[\"CM-2 Baseline Configuration\"]."
+        },
+        "copyPolicyMetadata": {
+          "type": "boolean",
+          "description": "CopyPolicyMetadata copies the policy's labels and annotations onto the replicated\npolicy when true (the default). When false, only policy-framework labels and\nannotations are copied."
+        },
+        "dependencies": {
+          "items": {
+            "$ref": "#/$defs/PolicyDependency"
+          },
+          "type": "array",
+          "description": "Dependencies lists objects that must reach a compliance state before this policy is\napplied. It cannot be set when OrderPolicies is true."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description is the description of the policy to create."
+        },
+        "extraDependencies": {
+          "items": {
+            "$ref": "#/$defs/PolicyDependency"
+          },
+          "type": "array",
+          "description": "ExtraDependencies lists objects that must reach a compliance state before this policy\nis applied. They are added to each policy template, such as a ConfigurationPolicy,\nseparately from Dependencies. It cannot be set when OrderManifests is true."
+        },
+        "placement": {
+          "$ref": "#/$defs/PlacementConfig",
+          "description": "Placement configures where the policies are placed. It defaults to a placement that\nmatches all clusters."
+        },
+        "enforcementPlacement": {
+          "$ref": "#/$defs/PlacementConfig",
+          "description": "EnforcementPlacement configures the selective enforcement binding. When set, the\ngenerator creates a second Placement and PlacementBinding with subFilter \"restricted\"\nand bindingOverrides.remediationAction \"enforce\". It is unset by default."
+        },
+        "standards": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Standards is an optional list written to the\npolicy.open-cluster-management.io/standards annotation. It defaults to\n[\"NIST SP 800-53\"]."
+        },
+        "consolidateManifests": {
+          "type": "boolean",
+          "description": "ConsolidateManifests generates one configuration policy for every manifest in the\npolicy when true (the default). When false, each manifest gets its own configuration\npolicy."
+        },
+        "orderManifests": {
+          "type": "boolean",
+          "description": "OrderManifests adds extraDependencies so policy templates apply in the order their\nmanifests are listed. It cannot be used when ConsolidateManifests is true, or together\nwith ExtraDependencies."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "Disabled controls whether the policy is propagated. A disabled policy is not copied to\nmanaged clusters and reports no status."
+        },
+        "ignorePending": {
+          "type": "boolean",
+          "description": "IgnorePending treats the policy as compliant while it waits for dependencies to reach\nthe requested states. It defaults to false."
+        },
+        "informGatekeeperPolicies": {
+          "type": "boolean",
+          "description": "InformGatekeeperPolicies is deprecated. Set it to false to use Gatekeeper manifests\ndirectly, without wrapping them in a ConfigurationPolicy.\n\nWhen the policy references a Gatekeeper manifest, a true value (the default) generates\nan extra configuration policy so Open Cluster Management receives Gatekeeper violations."
+        },
+        "informKyvernoPolicies": {
+          "type": "boolean",
+          "description": "InformKyvernoPolicies generates an extra configuration policy when the policy references\na Kyverno manifest, so Open Cluster Management receives Kyverno violations. It defaults\nto true."
+        },
+        "generatePolicyPlacement": {
+          "type": "boolean",
+          "description": "GeneratePolicyPlacement generates placement manifests for policies. Generation is skipped\nfor policies that belong to a policy set. Set this to false to skip placement generation\nfor policies that are not in a set. It defaults to true."
+        },
+        "generatePolicyEnforcementPlacement": {
+          "type": "boolean",
+          "description": "GeneratePolicyEnforcementPlacement generates the selective enforcement Placement and\nPlacementBinding when EnforcementPlacement is set. Generation is skipped for policies in\na policy set. It is independent of GeneratePolicyPlacement and defaults to true."
+        },
+        "generatePlacementWhenInSet": {
+          "type": "boolean",
+          "description": "GeneratePlacementWhenInSet also generates the policy placement when the policy belongs to\na policy set. The policy is then deployed by both its own placement and the policy set\nplacement, including an optional selective enforcement placement. It defaults to false."
+        },
+        "policySets": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "PolicySets lists policy sets this policy joins. Define the sets in the policy set list.\nA policy in a set does not get its own placement binding, because the set has one. Set\nGeneratePlacementWhenInSet to override that."
+        },
+        "policyAnnotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "PolicyAnnotations are copied to metadata.annotations. Defaults apply to every policy\nunless a policy sets its own annotations, which replace the defaults."
+        },
+        "policyLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "PolicyLabels are copied to metadata.labels. Defaults apply to every policy unless a\npolicy sets its own labels."
+        },
+        "configurationPolicyAnnotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "ConfigurationPolicyAnnotations are set on generated configuration policies. For example,\n{\"policy.open-cluster-management.io/disable-templates\": \"true\"} disables templating.\nIt defaults to an empty set."
+        },
+        "hubTemplateOptions": {
+          "$ref": "#/$defs/HubTemplateOptions",
+          "description": "HubTemplateOptions changes the default behavior of hub templates."
+        },
+        "remediationAction": {
+          "type": "string",
+          "description": "RemediationAction is the action for each configuration policy: \"inform\" or \"enforce\".\nIt defaults to \"inform\"."
+        },
+        "severity": {
+          "type": "string",
+          "description": "Severity is the severity of a policy violation. It defaults to \"low\"."
+        },
+        "complianceType": {
+          "type": "string",
+          "description": "ComplianceType controls how the policy controller compares a manifest with objects on the\ncluster: \"musthave\", \"mustonlyhave\", or \"mustnothave\". It defaults to \"musthave\"."
+        },
+        "metadataComplianceType": {
+          "type": "string",
+          "description": "MetadataComplianceType overrides ComplianceType when comparing a manifest's metadata:\n\"musthave\" or \"mustonlyhave\". It is unset by default, which does not override metadata."
+        },
+        "evaluationInterval": {
+          "$ref": "#/$defs/EvaluationInterval",
+          "description": "EvaluationInterval configures how long to wait before reevaluating a configuration policy.\nThe default is \"watch\", which uses Kubernetes API watches instead of polling. The policy\nmay still be evaluated when its spec changes or when its selected namespaces change."
+        },
+        "namespaceSelector": {
+          "$ref": "#/$defs/NamespaceSelector",
+          "description": "NamespaceSelector chooses which namespaces to check for the manifest. It is unnecessary\nwhen the manifest already names a namespace. It defaults to no selectors."
+        },
+        "pruneObjectBehavior": {
+          "type": "string",
+          "description": "PruneObjectBehavior controls whether objects the policy creates or monitors are deleted\nwith the policy. Pruning runs only when the remediation action is \"enforce\". Values include\n\"DeleteIfCreated\", \"DeleteAll\", and \"None\". Unset is equivalent to \"None\"."
+        },
+        "recordDiff": {
+          "type": "string",
+          "description": "RecordDiff controls whether the difference between the cluster object and objectDefinition\nis recorded, and where. \"InStatus\" records it on the policy status, \"Log\" logs it in the\nconfig-policy-controller pod, and \"None\" records nothing. Sensitive kinds such as ConfigMap,\nOAuthAccessToken, OAuthAuthorizeTokens, Route, and Secret, and templated object definitions\nthat reference sensitive data, default to \"None\". Other kinds default to \"InStatus\"."
+        },
+        "recreateOption": {
+          "type": "string",
+          "description": "RecreateOption controls whether an object is deleted and recreated when an update is\nrequired. \"IfRequired\" recreates it to change an immutable field. \"Always\" recreates it\nwhenever a mismatch is detected. It has no effect when remediation is \"inform\", and\n\"IfRequired\" has no effect on clusters without dry-run update support. It defaults to \"None\"."
+        },
+        "customMessage": {
+          "$ref": "#/$defs/CustomMessage",
+          "description": "CustomMessage configures the compliance messages emitted by the configuration policy."
+        },
+        "objectSelector": {
+          "$ref": "#/$defs/LabelSelector",
+          "description": "ObjectSelector selects objects named by the object definition. It is ignored when the\nobject definition already sets an object name."
+        },
+        "gatekeeperEnforcementAction": {
+          "type": "string",
+          "description": "GatekeeperEnforcementAction overrides spec.enforcementAction on a Gatekeeper constraint.\nOther manifests ignore it. When empty, spec.enforcementAction is left unchanged."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name is the name of the policy to create. Required."
+        },
+        "manifests": {
+          "items": {
+            "$ref": "#/$defs/Manifest"
+          },
+          "type": "array",
+          "minItems": 1,
+          "description": "Manifests is the required list of Kubernetes manifests to include in the policy.\nEach entry is a struct so it can carry extra configuration such as patches."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "manifests"
+      ],
+      "description": "PolicyConfig represents a policy entry in the PolicyGenerator configuration."
+    },
+    "PolicyDefaults": {
+      "properties": {
+        "categories": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Categories is an optional list written to the\npolicy.open-cluster-management.io/categories annotation. It defaults to\n[\"CM Configuration Management\"]."
+        },
+        "controls": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Controls is an optional list written to the\npolicy.open-cluster-management.io/controls annotation. It defaults to\n[\"CM-2 Baseline Configuration\"]."
+        },
+        "copyPolicyMetadata": {
+          "type": "boolean",
+          "description": "CopyPolicyMetadata copies the policy's labels and annotations onto the replicated\npolicy when true (the default). When false, only policy-framework labels and\nannotations are copied."
+        },
+        "dependencies": {
+          "items": {
+            "$ref": "#/$defs/PolicyDependency"
+          },
+          "type": "array",
+          "description": "Dependencies lists objects that must reach a compliance state before this policy is\napplied. It cannot be set when OrderPolicies is true."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description is the description of the policy to create."
+        },
+        "extraDependencies": {
+          "items": {
+            "$ref": "#/$defs/PolicyDependency"
+          },
+          "type": "array",
+          "description": "ExtraDependencies lists objects that must reach a compliance state before this policy\nis applied. They are added to each policy template, such as a ConfigurationPolicy,\nseparately from Dependencies. It cannot be set when OrderManifests is true."
+        },
+        "placement": {
+          "$ref": "#/$defs/PlacementConfig",
+          "description": "Placement configures where the policies are placed. It defaults to a placement that\nmatches all clusters."
+        },
+        "enforcementPlacement": {
+          "$ref": "#/$defs/PlacementConfig",
+          "description": "EnforcementPlacement configures the selective enforcement binding. When set, the\ngenerator creates a second Placement and PlacementBinding with subFilter \"restricted\"\nand bindingOverrides.remediationAction \"enforce\". It is unset by default."
+        },
+        "standards": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Standards is an optional list written to the\npolicy.open-cluster-management.io/standards annotation. It defaults to\n[\"NIST SP 800-53\"]."
+        },
+        "consolidateManifests": {
+          "type": "boolean",
+          "description": "ConsolidateManifests generates one configuration policy for every manifest in the\npolicy when true (the default). When false, each manifest gets its own configuration\npolicy."
+        },
+        "orderManifests": {
+          "type": "boolean",
+          "description": "OrderManifests adds extraDependencies so policy templates apply in the order their\nmanifests are listed. It cannot be used when ConsolidateManifests is true, or together\nwith ExtraDependencies."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "Disabled controls whether the policy is propagated. A disabled policy is not copied to\nmanaged clusters and reports no status."
+        },
+        "ignorePending": {
+          "type": "boolean",
+          "description": "IgnorePending treats the policy as compliant while it waits for dependencies to reach\nthe requested states. It defaults to false."
+        },
+        "informGatekeeperPolicies": {
+          "type": "boolean",
+          "description": "InformGatekeeperPolicies is deprecated. Set it to false to use Gatekeeper manifests\ndirectly, without wrapping them in a ConfigurationPolicy.\n\nWhen the policy references a Gatekeeper manifest, a true value (the default) generates\nan extra configuration policy so Open Cluster Management receives Gatekeeper violations."
+        },
+        "informKyvernoPolicies": {
+          "type": "boolean",
+          "description": "InformKyvernoPolicies generates an extra configuration policy when the policy references\na Kyverno manifest, so Open Cluster Management receives Kyverno violations. It defaults\nto true."
+        },
+        "generatePolicyPlacement": {
+          "type": "boolean",
+          "description": "GeneratePolicyPlacement generates placement manifests for policies. Generation is skipped\nfor policies that belong to a policy set. Set this to false to skip placement generation\nfor policies that are not in a set. It defaults to true."
+        },
+        "generatePolicyEnforcementPlacement": {
+          "type": "boolean",
+          "description": "GeneratePolicyEnforcementPlacement generates the selective enforcement Placement and\nPlacementBinding when EnforcementPlacement is set. Generation is skipped for policies in\na policy set. It is independent of GeneratePolicyPlacement and defaults to true."
+        },
+        "generatePlacementWhenInSet": {
+          "type": "boolean",
+          "description": "GeneratePlacementWhenInSet also generates the policy placement when the policy belongs to\na policy set. The policy is then deployed by both its own placement and the policy set\nplacement, including an optional selective enforcement placement. It defaults to false."
+        },
+        "policySets": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "PolicySets lists policy sets this policy joins. Define the sets in the policy set list.\nA policy in a set does not get its own placement binding, because the set has one. Set\nGeneratePlacementWhenInSet to override that."
+        },
+        "policyAnnotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "PolicyAnnotations are copied to metadata.annotations. Defaults apply to every policy\nunless a policy sets its own annotations, which replace the defaults."
+        },
+        "policyLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "PolicyLabels are copied to metadata.labels. Defaults apply to every policy unless a\npolicy sets its own labels."
+        },
+        "configurationPolicyAnnotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "ConfigurationPolicyAnnotations are set on generated configuration policies. For example,\n{\"policy.open-cluster-management.io/disable-templates\": \"true\"} disables templating.\nIt defaults to an empty set."
+        },
+        "hubTemplateOptions": {
+          "$ref": "#/$defs/HubTemplateOptions",
+          "description": "HubTemplateOptions changes the default behavior of hub templates."
+        },
+        "remediationAction": {
+          "type": "string",
+          "description": "RemediationAction is the action for each configuration policy: \"inform\" or \"enforce\".\nIt defaults to \"inform\"."
+        },
+        "severity": {
+          "type": "string",
+          "description": "Severity is the severity of a policy violation. It defaults to \"low\"."
+        },
+        "complianceType": {
+          "type": "string",
+          "description": "ComplianceType controls how the policy controller compares a manifest with objects on the\ncluster: \"musthave\", \"mustonlyhave\", or \"mustnothave\". It defaults to \"musthave\"."
+        },
+        "metadataComplianceType": {
+          "type": "string",
+          "description": "MetadataComplianceType overrides ComplianceType when comparing a manifest's metadata:\n\"musthave\" or \"mustonlyhave\". It is unset by default, which does not override metadata."
+        },
+        "evaluationInterval": {
+          "$ref": "#/$defs/EvaluationInterval",
+          "description": "EvaluationInterval configures how long to wait before reevaluating a configuration policy.\nThe default is \"watch\", which uses Kubernetes API watches instead of polling. The policy\nmay still be evaluated when its spec changes or when its selected namespaces change."
+        },
+        "namespaceSelector": {
+          "$ref": "#/$defs/NamespaceSelector",
+          "description": "NamespaceSelector chooses which namespaces to check for the manifest. It is unnecessary\nwhen the manifest already names a namespace. It defaults to no selectors."
+        },
+        "pruneObjectBehavior": {
+          "type": "string",
+          "description": "PruneObjectBehavior controls whether objects the policy creates or monitors are deleted\nwith the policy. Pruning runs only when the remediation action is \"enforce\". Values include\n\"DeleteIfCreated\", \"DeleteAll\", and \"None\". Unset is equivalent to \"None\"."
+        },
+        "recordDiff": {
+          "type": "string",
+          "description": "RecordDiff controls whether the difference between the cluster object and objectDefinition\nis recorded, and where. \"InStatus\" records it on the policy status, \"Log\" logs it in the\nconfig-policy-controller pod, and \"None\" records nothing. Sensitive kinds such as ConfigMap,\nOAuthAccessToken, OAuthAuthorizeTokens, Route, and Secret, and templated object definitions\nthat reference sensitive data, default to \"None\". Other kinds default to \"InStatus\"."
+        },
+        "recreateOption": {
+          "type": "string",
+          "description": "RecreateOption controls whether an object is deleted and recreated when an update is\nrequired. \"IfRequired\" recreates it to change an immutable field. \"Always\" recreates it\nwhenever a mismatch is detected. It has no effect when remediation is \"inform\", and\n\"IfRequired\" has no effect on clusters without dry-run update support. It defaults to \"None\"."
+        },
+        "customMessage": {
+          "$ref": "#/$defs/CustomMessage",
+          "description": "CustomMessage configures the compliance messages emitted by the configuration policy."
+        },
+        "objectSelector": {
+          "$ref": "#/$defs/LabelSelector",
+          "description": "ObjectSelector selects objects named by the object definition. It is ignored when the\nobject definition already sets an object name."
+        },
+        "gatekeeperEnforcementAction": {
+          "type": "string",
+          "description": "GatekeeperEnforcementAction overrides spec.enforcementAction on a Gatekeeper constraint.\nOther manifests ignore it. When empty, spec.enforcementAction is left unchanged."
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Namespace is the namespace of every generated policy. Required. Policies cannot override it."
+        },
+        "orderPolicies": {
+          "type": "boolean",
+          "description": "OrderPolicies applies policies in the order they are listed. It defaults to false, which\napplies every policy at the same time. It cannot be set together with Dependencies."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "namespace"
+      ]
+    },
+    "PolicyDependency": {
+      "properties": {
+        "apiVersion": {
+          "type": "string",
+          "description": "APIVersion is the API version of the object. It defaults to\n\"policy.open-cluster-management.io/v1\"."
+        },
+        "compliance": {
+          "type": "string",
+          "description": "Compliance is the state the object must be in. It defaults to \"Compliant\"."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Kind is the kind of the object. It defaults to \"Policy\", and can also name a kind such\nas ConfigurationPolicy."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name is the name of the object being depended on. Required."
+        },
+        "namespace": {
+          "type": "string",
+          "description": "Namespace is the namespace of the object. It defaults to the namespace of the policies\ncreated by this generator."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "description": "PolicyDependency is an object that must reach a compliance state before a policy or policy\ntemplate is applied."
+    },
+    "PolicySetConfig": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name is the name of the policy set to create. Required."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description is the description of the policy set to create."
+        },
+        "policies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Policies lists the policies to include. When a policy also names this set, or\nPolicyDefaults lists it, the names are merged."
+        },
+        "placement": {
+          "$ref": "#/$defs/PlacementConfig",
+          "description": "Placement configures where policy sets are placed. It defaults to a placement that matches\nall clusters. When Placement.Name is empty, consolidation falls back to the policy default\nplacement name if that name is set."
+        },
+        "enforcementPlacement": {
+          "$ref": "#/$defs/PlacementConfig",
+          "description": "EnforcementPlacement configures selective enforcement for policy sets. It is unset by\ndefault. When EnforcementPlacement.Name is empty, consolidation falls back to the policy\ndefault enforcement placement name if that name is set."
+        },
+        "generatePolicySetPlacement": {
+          "type": "boolean",
+          "description": "GeneratePolicySetPlacement generates placement manifests for policy sets. It defaults\nto true."
+        },
+        "generatePolicySetEnforcementPlacement": {
+          "type": "boolean",
+          "description": "GeneratePolicySetEnforcementPlacement generates the selective enforcement Placement and\nPlacementBinding for policy sets when EnforcementPlacement is set. It is independent of\nGeneratePolicySetPlacement and defaults to true."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name"
+      ]
+    },
+    "PolicySetDefaults": {
+      "properties": {
+        "placement": {
+          "$ref": "#/$defs/PlacementConfig",
+          "description": "Placement configures where policy sets are placed. It defaults to a placement that matches\nall clusters. When Placement.Name is empty, consolidation falls back to the policy default\nplacement name if that name is set."
+        },
+        "enforcementPlacement": {
+          "$ref": "#/$defs/PlacementConfig",
+          "description": "EnforcementPlacement configures selective enforcement for policy sets. It is unset by\ndefault. When EnforcementPlacement.Name is empty, consolidation falls back to the policy\ndefault enforcement placement name if that name is set."
+        },
+        "generatePolicySetPlacement": {
+          "type": "boolean",
+          "description": "GeneratePolicySetPlacement generates placement manifests for policy sets. It defaults\nto true."
+        },
+        "generatePolicySetEnforcementPlacement": {
+          "type": "boolean",
+          "description": "GeneratePolicySetEnforcementPlacement generates the selective enforcement Placement and\nPlacementBinding for policy sets when EnforcementPlacement is set. It is independent of\nGeneratePolicySetPlacement and defaults to true."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    }
+  }
+}

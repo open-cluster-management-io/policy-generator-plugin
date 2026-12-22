@@ -114,7 +114,7 @@ policyDefaults:
   # ("musthave",  "mustonlyhave"). Default is unset to not override complianceType for metadata.
   metadataComplianceType: ""
   # Required. The namespace of all the policies.
-  namespace: ""
+  namespace: "policies"
   # Optional. Determines the list of namespaces to check on the cluster for the given manifest. If a namespace is
   # specified in the manifest, the selector is not necessary. This defaults to no selectors.
   namespaceSelector:
@@ -253,7 +253,7 @@ policySetDefaults:
 # given in policyDefaults.
 policies:
   # Required. The name of the policy to create.
-  - name: ""
+  - name: "policy-name"
     # Required. The list of Kubernetes resource object manifests to include in the policy.
     manifests:
       # Required. Path to a single file or a flat directory of files relative to the kustomization.yaml file. This path
@@ -269,7 +269,7 @@ policies:
       #      policy-templates entry.
       #   3) For everything else, ConfigurationPolicy objects are generated to wrap these manifests. The resulting
       #      ConfigurationPolicy is added as a Policy's policy-templates entry.
-      - path: ""
+      - path: "path/to/manifest.yaml"
         # Optional. This name is used when ConsolidateManifests is set to false and will serve as the ConfigurationPolicy name.
         # If multiple manifests are present in the path, an index number will be appended.
         # If multiple manifests are present and their names are provided, with `consolidateManifests` set to true,
@@ -295,9 +295,6 @@ policies:
         # Optional. (See policyDefaults.extraDependencies for description)
         # Cannot be specified when policyDefaults.consolidateManifests is set to true.
         extraDependencies: []
-        # Optional. (See policyDefaults.hubTemplateOptions for description.)
-        hubTemplateOptions:
-          serviceAccountName: ""
         # Optional. (See policyDefaults.pruneObjectBehavior for description.)
         # Cannot be specified when policyDefaults.consolidateManifests is set to true.
         pruneObjectBehavior: ""
@@ -369,6 +366,9 @@ policies:
     # Optional. (See policyDefaults.extraDependencies for description.)
     # Cannot be specified when orderManifests is set to true.
     extraDependencies: []
+    # Optional. (See policyDefaults.hubTemplateOptions for description.)
+    hubTemplateOptions:
+      serviceAccountName: ""
     # Optional. (See policyDefaults.pruneObjectBehavior for description.)
     pruneObjectBehavior: ""
     # Optional. (See policyDefaults.ignorePending for description.)
@@ -424,7 +424,7 @@ policies:
 # policyDefaults.policySets or policySets.policies.
 policySets:
   # Required. The name of the policy set to create.
-  - name: ""
+  - name: "policy-set-name"
     # Optional. The description of the policy set to create.
     description: ""
     # Optional. The list of policies to be included in the policy set. If policies[*].policySets or
